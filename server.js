@@ -4,7 +4,7 @@ const match=require("./engine");
 const rooms=new Map(),sessions=new Map(),files=new Map();
 for(const [url,file] of [["/","index.html"],["/online.js","online.js"]])
  files.set(url,fs.readFileSync(__dirname+"/"+file));
-const clean=s=>String(s??"").replace(/[^A-Za-z0-9 ._'-]/g,"").trim().slice(0,20);
+const clean=s=>String(s??"").replace(/[^A-Za-z0-9 ._='-]/g,"").trim().slice(0,20);
 const valid=i=>Number.isInteger(i)&&i>=0&&i<32;
 function join(r){
  const seat=r.players.length;
@@ -21,7 +21,7 @@ function closeRoom(r){
  }
 }
 function start(r){
- r.sim=match(r.players.map(p=>p.team));r.round++;r.pause=false;r.players.forEach(p=>p.ready=false)
+ r.sim=match(r.players.map(p=>p.team),r.players.map(p=>p.name));r.round++;r.pause=false;r.players.forEach(p=>p.ready=false)
 }
 function processMessage(p,m){
  const r=p.r,sim=r.sim;

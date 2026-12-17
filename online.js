@@ -113,7 +113,8 @@ function waiting(n){
  }
  $("matchup").textContent=friend?"Opponent • "+(friend.name||TEAMS[friend.team].name)+(friend.ready?" • Ready":" • Choosing"):"Waiting for a friend to join…";
  $("readyUp").textContent=me.ready?"Ready ✓  ·  Undo":"Ready";
- statusLine((n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready")
+ const boosts=n.seats.flatMap((p,i)=>p.name==="Goat=Rafi"?["P"+(i+1)+" · All ratings 100"]:[]);
+ statusLine(boosts.join(" / ")||(n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready")
 }
 function receive(n,msg){
  if(msg.closed)return disconnect(n);
@@ -130,7 +131,7 @@ function receive(n,msg){
  if(s.sound&&s.sound[0]>n.sound){n.sound=s.sound[0];tone(s.sound[1],s.sound[2])}
  for(const p of s.players)for(const k of ["fallAt","blockAt","catchAt","celebrateAt","shedAt","throwAt","tipAt"])if(p[k]!=null)p[k]+=dt;
  if(s.impact)s.impact.start+=dt;
- s.teams=s.ids.map(i=>TEAMS[i]);
+ s.teams=s.ids.map((id,i)=>matchTeam(id,n.seats[i].name));
  s.carrier=s.players.find(p=>p.id===s.carrier)||null;
  s.control=s.control.map(id=>s.players.find(p=>p.id===id)||null);
  // Smooth between actual snapshots without predicting possession or collisions.

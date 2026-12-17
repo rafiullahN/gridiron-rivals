@@ -2,6 +2,15 @@
 const assert=require("node:assert/strict"),{fork}=require("node:child_process");
 const match=require("./engine");
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function testPlaybook(){
+ const start=require("node:fs").readFileSync(__dirname+"/engine.js","utf8");
+ const client=require("node:fs").readFileSync(__dirname+"/index.html","utf8");
+ for(const [from,to] of [["const ratingKeys","const KEYMAP"],["function pursue(","function fatigueFactor"],["function fumbleOdds","function nearestSkill"]]){
+  const block=src=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
+  assert(block(start).length>0);
+  assert.equal(block(start),block(client),"Local and server rules differ: "+from);
+ }
+}
 function season(){
  const m=match([4,9]);
  let seen=false,finished=false;
@@ -59,4 +68,4 @@ async function network(){
   await post("/input",{token:b.token,seq:4,type:"leave"});assert((await post("/poll",{token:a.token})).closed)
  }finally{child.kill()}
 }
-(async()=>{for(let i=0;i<4;i++)season();await network();console.log("Full matches, halftime, rooms, WebSocket + polling, pause and reconnection passed.")})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{testPlaybook();for(let i=0;i<4;i++)season();await network();console.log("Full matches, halftime, rooms, WebSocket + polling, pause and reconnection passed.")})().catch(e=>{console.error(e);process.exitCode=1});

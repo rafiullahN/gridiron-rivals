@@ -1,5 +1,5 @@
 // Match rules from Gridiron Rivals Coverage. Each room has its own closure.
-module.exports=function match(ids){
+module.exports=function match(ids,names=[]){
 let halfBreak=false,sound=null,serial=0;
 function tone(freq,len){sound=[++serial,freq,len]}
 function updateCallUI(){
@@ -83,16 +83,40 @@ const specialties={
 for(const team of TEAMS){
  for(const [key,n] of Object.entries(specialties[team.short]||{}))team[key]+=n
 }
+// Copy the selected team so a nickname never changes the base roster.
+const ratingKeys=["speed","pass","wr1","wr2","hands1","hands2","leg","line","def"];
+function matchTeam(id,name){
+ const team={...TEAMS[id]};
+ if(name==="Goat=Rafi")for(const key of ratingKeys)team[key]=100;
+ return team
+}
+// Every route point is [yards past the line, lateral yards from midfield].
+// Rendering and movement use the same coordinates for both directions.
 const OFF_PLAYS=[
- {id:"slant",name:"Quick Slants",type:"Pass",routes:[[8,7],[10,-8]]},
- {id:"deep",name:"Deep Corners",type:"Pass",routes:[[15,-9],[15,9]]},
- {id:"inside",name:"Inside Run",type:"Run",routes:[[5,-10],[5,10]]},
- {id:"sweep",name:"Outside Sweep",type:"Run",routes:[[9,-8],[7,13]]},
- {id:"fly",name:"Go Routes",type:"Pass",routes:[[22,0],[22,0]]},
- {id:"cross",name:"Crossing",type:"Pass",routes:[[13,23],[10,-23]]},
- {id:"draw",name:"QB Draw",type:"Run",routes:[[11,-4],[11,4]]},
- {id:"post",name:"Post & Out",type:"Pass",routes:[[19,12],[12,8]]}
+ {id:"slant",name:"Quick Slants",type:"Pass",routes:[[[3,-13],[10,-4],[23,-4]],[[3,13],[10,4],[23,4]]]},
+ {id:"deep",name:"Deep Corners",type:"Pass",routes:[[[9,-13],[19,-21],[26,-21]],[[9,13],[19,21],[26,21]]]},
+ {id:"inside",name:"Run Middle",type:"Run",lane:0},
+ {id:"sweep",name:"Run Bottom",type:"Run",lane:1},
+ {id:"fly",name:"Double Fly",type:"Pass",routes:[[[26,-13]],[[26,13]]]},
+ {id:"cross",name:"Double Cross",type:"Pass",routes:[[[4,-13],[11,13],[21,13]],[[8,13],[15,-13],[24,-13]]]},
+ {id:"draw",name:"Run Top",type:"Run",lane:-1},
+ {id:"post",name:"Post & Out",type:"Pass",routes:[[[9,-13],[22,1]],[[6,13],[6,22]]]},
+ {id:"wheel",name:"Out & Up",type:"Pass",routes:[[[4,-13],[5,-21],[23,-21]],[[6,13],[14,4],[24,4]]]},
+ {id:"hook",name:"Curl & Go",type:"Pass",routes:[[[24,-13]],[[11,13],[8,17]]]},
+ {id:"flat",name:"Short Outs",type:"Pass",routes:[[[4,-13],[4,-22]],[[4,13],[4,22]]]},
+ {id:"seam",name:"Split Seams",type:"Pass",routes:[[[5,-5],[24,-5]],[[5,5],[24,5]]]}
 ];
+function offenseCards(n){
+ const ids=[
+  ["inside","slant","cross","fly"],
+  ["draw","flat","hook","deep"],
+  ["sweep","slant","post","wheel"],
+  ["inside","flat","cross","seam"],
+  ["sweep","slant","hook","deep"],
+  ["draw","flat","post","fly"]
+ ][n%6];
+ return ids.map(id=>OFF_PLAYS.find(p=>p.id===id))
+}
 // Corner assignments are ordered by starting sideline, independent of possession direction.
 // The middle defender stays available for the human player.
 const DEF_PLAYS=[
@@ -113,8 +137,7 @@ function defenseCards(n){
  const covers=["man","mid","press","two","swap","prevent","robber"];
  const list=[find(n%2?"bottom":"top"),find(covers[n%7]),find("double"),
              find(n%4===3?"zoneRush":covers[(n+3)%7])];
- const shift=n%4;
- return list.slice(shift).concat(list.slice(0,shift))
+ return list
 }
 function assignCoverage(){
  const corners=game.players.filter(v=>v.role==="CB").sort((a,b)=>a.spawnY-b.spawnY);
@@ -137,7 +160,7 @@ function cornerVelocity(p,qb,d){
   return go(qb.x+qb.vx*.14,qb.y+qb.vy*.14)
  }
  if(job==="mid"||job==="half"||job==="deep"){
-  const depth=job==="mid"?7:job==="half"?12:19;
+  const depth=job==="mid"?6:job==="half"?12:19;
   const center=mid+side*(job==="mid"?7:13);
   // Only react to players actually entering this half, never read their routes.
   const threats=receivers().filter(r=>!r.knocked&&(r.y-mid)*side>=0);
@@ -146,13 +169,13 @@ function cornerVelocity(p,qb,d){
   if(threat){
    y+=clamp((threat.y-center)*.75,-7,7);
    if(job!=="mid"&&(threat.x-x)*d>-3)x=threat.x+d*2.8;
-   if(job==="mid"&&Math.abs(threat.x-x)<4)y=threat.y
+   if(job==="mid"&&Math.abs(threat.x-x)<5){y=threat.y;x=threat.x+d*1.5}
   }
   return go(x,y,.97)
  }
  if(!mark)return go(game.los+d*7,p.spawnY);
  // Keep one fixed assignment through crosses. Press closes the gap at the snap.
- const cushion=job==="press"?1.2:job==="inside"?2:2.6;
+ const cushion=job==="press"?(game.playTime<.72?.25:1.3):job==="inside"?1.6:2.2;
  const shade=job==="inside"?clamp(mid-mark.y,-4,4):0;
  // Stagger the two crossing paths until both corners clear the middle.
  const stagger=job==="cross"&&(p.y-mid)*side>-2?side*2.1:0;
@@ -175,7 +198,7 @@ const yardLabel=x=>{let a=clamp(Math.round(x-10),0,100);return a===50?"50-yard l
 let game=null, paused=false, nextId=1, lastTime=0, accum=0, audio=null;
 function newMatch(){
 
- const teams=ids.map(i=>TEAMS[i]);
+ const teams=ids.map((id,i)=>matchTeam(id,names[i]));
  game={teams,score:[0,0],stats:[newStats(),newStats()],half:1,halfLen:120,time:120,
  possession:0,los:35,first:45,down:1,phase:"kick",kick:null,players:[],control:[null,null],ready:[false,false],offChoice:0,defChoice:0,special:null,
  carrier:null,ball:null,flight:null,target:0,playTime:0,playType:"",completedPass:false,camera:60,banner:"",bannerUntil:0,feedback:"",returnPlay:false,stamina:[100,100],ended:false,paused:false};
@@ -227,10 +250,7 @@ function setupFormation(){
  p.forEach(v=>{v.x=clamp(v.x,.8,119.2);v.y=clamp(v.y,1,52.3)});
  game.players=p;game.control[t]=p[0];game.control[e]=p[10];game.carrier=p[0];game.ball={x:p[0].x,y:p[0].y,z:0};game.flight=null;game.target=0;game.returnPlay=false;game.completedPass=false;game.stamina=[100,100];
  game.ready=[false,false];game.revealed=false;
- const rotate=(list,n)=>list.slice(n).concat(list.slice(0,n));
- const runs=OFF_PLAYS.filter(p=>p.type==="Run"), passes=OFF_PLAYS.filter(p=>p.type==="Pass"), n=game.stats[t].plays;
- game.attack=rotate([runs[n%runs.length],...rotate(passes,n%passes.length).slice(0,3)],n%4);
- if(game.down===4&&game.attack[3].type==="Run"){[game.attack[2],game.attack[3]]=[game.attack[3],game.attack[2]];}
+ game.attack=offenseCards(game.stats[t].plays);
  game.cover=defenseCards(game.stats[t].plays);
  if(game.down===4)game.attack[3]=yardsToGoal(t,x)<=50?{id:"kick",name:"Field Goal",kick:"fieldGoal"}:{id:"kick",name:"Punt",kick:"punt"};
  if(game.tryPoint)game.attack=[OFF_PLAYS[2],OFF_PLAYS[0],OFF_PLAYS[1],{id:"kick",name:"Kick +1",kick:"extra"}];
@@ -251,7 +271,9 @@ function startPlay(){
  game.keepQB=true;game.playType=chosen.type==="Run"?"run":"pass";game.completedPass=false;game.playTime=0;game.returnPlay=false;game.stats[t].plays++;
  assignCoverage();
  let wr=receivers().filter(q=>q.role==="WR");
- wr.forEach((r,i)=>{let offset=chosen.routes[i],cross=chosen.id==="slant";r.route=[{x:x+d*(cross?4:7),y:r.y},{x:x+d*offset[0],y:r.y+offset[1]},{x:x+d*25,y:r.y*.98}].map(pt=>({x:clamp(pt.x,1,119),y:clamp(pt.y,2,51)}))});
+ wr.forEach((r,i)=>{
+  r.route=(chosen.routes?.[i]||[]).map(([dx,dy])=>({x:clamp(x+d*dx,1,119),y:clamp(y+dy,1,FIELD.width-1)}))
+ });
  game.carrier=p[0];game.control[t]=p[0];game.control[other(t)]=p[10];game.flight=null;
  setPhase("live");flash("SNAP · LIVE",.8);tone(600,.07);
 }
@@ -400,35 +422,72 @@ function humanVelocity(p,dt){
  return [vx*p.speed*(sprint?CFG.sprintMultiplier:1),vy*p.speed*(sprint?CFG.sprintMultiplier:1)]
 }
 function toward(p,pt,speed=p.speed){let dx=pt.x-p.x,dy=pt.y-p.y,m=Math.hypot(dx,dy);return m>.22?[dx/m*speed,dy/m*speed]:[0,0]}
-function aiVelocity(p){
- const t=game.possession,d=sideDir(t),c=game.carrier,off=p.team===t,ball=game.ball;
- if(game.returnPlay){
-  if(off){if(p===c)return toward(p,{x:p.x+d*8,y:p.y});let def=game.players.filter(v=>v.team!==t).sort((a,b)=>dist(p,a)-dist(p,b))[0];return def?toward(p,{x:def.x-d*.8,y:def.y},p.speed*.75):[0,0]}
-  return toward(p,c||ball,p.speed*1.04);
+// Anticipate a runner's path without seeing any future user input.
+function pursue(p,c){
+ const gap=dist(p,c);
+ const lead=clamp((gap-2)/Math.max(1,p.speed)*.46,0,.52);
+ return toward(p,{x:clamp(c.x+c.vx*lead,0,120),y:clamp(c.y+c.vy*lead,0,FIELD.width)},p.speed*(p.role==="CB"?1.04:1))
+}
+function runRoute(p){
+ const last=p.route.length-1;
+ let target=p.route[p.routeIndex];
+ if(!target)return [0,0];
+ // Advance on reaching a cut or passing it, even when bumped sideways.
+ while(p.routeIndex<last){
+  const from=p.routeIndex?p.route[p.routeIndex-1]:{x:p.spawnX,y:p.spawnY};
+  const past=(p.x-target.x)*(target.x-from.x)+(p.y-target.y)*(target.y-from.y)>=0;
+  if(dist(p,target)>.85&&!past)break;
+  target=p.route[++p.routeIndex]
  }
+ return toward(p,target)
+}
+function aiVelocity(p){
+ const t=game.possession,d=sideDir(t),c=game.carrier,off=p.team===t;
+ if(game.returnPlay&&!off)return pursue(p,c||game.ball);
  if(off){
-  if(c&&c.role!=="QB"&&p!==c){let enemy=game.players.filter(v=>v.team!==t).sort((a,b)=>(dist(a,c)+dist(a,p)*.7)-(dist(b,c)+dist(b,p)*.7))[0];return enemy?toward(p,{x:enemy.x-d*.9,y:enemy.y},p.speed*.9):[0,0]}
-  if(p.role==="OL"){let enemies=game.players.filter(v=>v.team!==t&&v.role==="DL");let defender=enemies.sort((a,b)=>dist(p,a)-dist(p,b))[0];return defender?toward(p,{x:defender.x-d*.6,y:defender.y},p.speed*.72):[0,0]}
   if(game.flight&&p.id===game.flight.target)return toward(p,game.flight.to,p.speed*1.06);
-  if(p.route.length>0){let pt=p.route[p.routeIndex];if(!pt)return[0,0];if(dist(p,pt)<.65&&p.routeIndex<p.route.length-1){p.routeIndex++;pt=p.route[p.routeIndex]}return toward(p,pt)}
-  return [0,0];
+  const run=game.playType==="run"&&c?.role==="QB";
+  if(c&&p!==c&&(game.returnPlay||c.role!=="QB"||run&&p.role==="WR"||run&&game.playTime>1.15)){
+   const lane=run?(OFF_PLAYS[game.offChoice].lane||0):0;
+   const anchor={x:c.x+3*d,y:clamp(c.y+lane*7,1,FIELD.width-1)};
+   const threats=game.players.filter(v=>v.team!==t&&!v.knocked&&v.stumble<=0);
+   const cost=v=>dist(v,p)+dist(v,anchor)*.75+((v.x-c.x)*d<-2?6:0);
+   const enemy=threats.sort((a,b)=>cost(a)-cost(b))[0];
+   return enemy?toward(p,{x:enemy.x-d*.55,y:enemy.y},p.speed*.93):[0,0]
+  }
+  if(p.role==="OL"){
+   const blocker=game.players.find(v=>v.team!==t&&v.role==="DL"&&Math.abs(v.spawnY-p.spawnY)<.5);
+   if(blocker&&blocker.shed)return [0,0];
+   if(blocker)return toward(p,{x:blocker.x-d*.65,y:blocker.y},p.speed*.85)
+  }
+  return runRoute(p)
  }
  if(game.flight){
   const land=game.flight.to;
-  // Break on the thrown ball only after release. A blitz cannot teleport back.
-  return toward(p,land,p.speed*(p.role==="CB"?1:.88))
+  if(p.role==="DL")return toward(p,game.ball,p.speed*.88);
+  const gap=dist(p,land),remaining=game.flight.duration-game.flight.elapsed;
+  if(remaining<.18&&gap<1.75&&gap>.85&&!p.jump&&!p.knocked)p.jump=CFG.jumpDuration;
+  return toward(p,land,p.speed)
  }
  if(!c)return [0,0];
- // Rushers fight blockers, corners cover receivers until the ball is carried downfield.
- if(c.role!=="QB"||(c.x-game.los)*d>1||(game.playType==="run"&&game.playTime>.38))return toward(p,c,p.speed*(p.role==="CB"?1.04:.94));
+ if(c.role!=="QB"||(c.x-game.los)*d>.15||(game.playType==="run"&&game.playTime>.38))return pursue(p,c);
  if(p.role==="DL"){
-   let block=game.players.filter(v=>v.team===t&&v.role==="OL"&&dist(v,p)<1.4)[0];
-   if(block)return toward(p,{x:p.x+d*.2,y:p.y+(p.y<FIELD.width/2?-3:3)},p.speed*.5);
-   return toward(p,c,p.speed*.89);
+  const blocked=game.players.some(v=>v.team===t&&v.role==="OL"&&dist(v,p)<1.5);
+  // A long block eventually breaks. Better pass protection buys the QB more time.
+  if(blocked&&!p.blockStart)p.blockStart=game.playTime;
+  const protection=game.teams[t].line-game.teams[p.team].def;
+  const wait=clamp(1.65+protection*.035+(p.number%3)*.27,1.1,2.9);
+  if(p.blockStart&&game.playTime-p.blockStart>wait)p.shed=true;
+  if(p.shed)return pursue(p,c);
+  if(blocked){
+   const outside=p.spawnY<FIELD.width/2?-1:1;
+   return toward(p,{x:p.x-d*.8,y:p.y+outside*2.6},p.speed*.68)
+  }
+  return toward(p,c,p.speed*.94)
  }
  if(p.role==="CB")return cornerVelocity(p,c,d);
- // If the user switches onto a corner, the unattended linebacker protects the middle.
- return toward(p,{x:game.los+d*8,y:FIELD.width/2},p.speed*.9);
+ const depth=DEF_PLAYS[game.defChoice].id==="prevent"?16:7;
+ return toward(p,{x:clamp(game.los+d*depth,1,119),y:FIELD.width/2},p.speed*.94)
 }
 function fatigueFactor(distance){let steps=Math.floor(distance/10);return Math.pow(.95,steps-Math.floor(steps/4))*Math.pow(.90,Math.floor(steps/4))}
 function integrate(p,dt){
@@ -477,8 +536,10 @@ function integrate(p,dt){
 function collisionPairs(){
  const ps=game.players;
  for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){
- let a=ps[i],b=ps[j],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy),min=a.team===b.team?1.25:1.1; if(!game.returnPlay&&game.phase==="live"&&a!==game.carrier&&b!==game.carrier&&a.team!==b.team&&((a.role==="CB"&&b.role.startsWith("WR"))||(b.role==="CB"&&a.role.startsWith("WR"))))min=2.0;
- if(m<min&&m>.001){let push=(min-m)/2;a.x-=dx/m*push;a.y-=dy/m*push;b.x+=dx/m*push;b.y+=dy/m*push;if(a.team!==b.team&&a!==game.carrier&&b!==game.carrier&&(game.returnPlay||game.phase==="airKick"||[a.role,b.role].some(r=>r==="OL"||r==="DL"))){let blocker=a.team===game.possession?a:b,defender=blocker===a?b:a;blocker.vx*=.65;blocker.vy*=.65;defender.vx*=.35;defender.vy*=.35;blocker.blockAt=defender.blockAt=performance.now();}}
+ let a=ps[i],b=ps[j],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy),min=a.team===b.team?1.25:1.1; const matchup=(a.role==="CB"&&b.role==="WR")||(b.role==="CB"&&a.role==="WR");
+ if(matchup&&!game.returnPlay&&game.playType==="pass"&&a.team!==b.team&&a!==game.carrier&&b!==game.carrier)continue;
+ if((a.shed&&b.role==="OL")||(b.shed&&a.role==="OL"))continue;
+ if(m<min&&m>.001){let push=(min-m)/2;a.x-=dx/m*push;a.y-=dy/m*push;b.x+=dx/m*push;b.y+=dy/m*push;if(a.team!==b.team&&a!==game.carrier&&b!==game.carrier&&(game.returnPlay||game.phase==="airKick"||game.playType==="run"||[a.role,b.role].some(r=>r==="OL"||r==="DL"))){let blocker=a.team===game.possession?a:b,defender=blocker===a?b:a;blocker.vx*=.65;blocker.vy*=.65;defender.vx*=.35;defender.vy*=.35;blocker.blockAt=defender.blockAt=performance.now();}}
  }
 }
 // A tip is an unfinished pass. Only a fumble can be picked up off the turf.
@@ -487,7 +548,8 @@ function handling(p){
  return p.role==="WR"?(p.number===81?t.hands1:t.hands2):84
 }
 function tipOdds(r,contested){return clamp(.065+(84-handling(r))*.004+(contested?.035:0),.025,.15)}
-function fumbleOdds(c,d){return clamp(.032+(84-handling(c))*.0015+(d.dive>0?.023:0),.015,.08)}
+// One roll for each successful in-field tackle, including user dives.
+function fumbleOdds(){return .03}
 function nearestSkill(team,pt){
  return game.players.filter(v=>v.team===team&&!v.knocked&&!["OL","DL"].includes(v.role)).sort((a,b)=>dist(a,pt)-dist(b,pt))[0]||null
 }
@@ -552,7 +614,7 @@ function updateFlight(dt){
  let intended=game.players.find(p=>p.id===f.target&&!p.knocked),off=game.players.filter(p=>!p.knocked&&p.team===t&&(p.role==="WR"||p.role==="RB")).sort((a,b)=>dist(a,point)-dist(b,point)),def=game.players.filter(p=>p.team!==t&&!p.knocked&&!["OL","DL"].includes(p.role)).sort((a,b)=>dist(a,point)-dist(b,point));
  let r=dist(intended||{x:999,y:999},point)<dist(off[0]||{x:999,y:999},point)+.3?intended:off[0],e=def[0];
  game.flight=null;
- if(e&&dist(e,point)<1.2+(e.jump>0?.65:0)&&(!r||dist(e,point)+.25<dist(r,point))){
+ if(e&&e.stumble<=0&&dist(e,point)<1.2+(e.jump>0?.65:0)&&(!r||dist(e,point)+.25<dist(r,point))){
    game.stats[t].turnovers++;
    if(game.tryPoint){endTry("Intercepted");return}
    game.possession=e.team;game.returnPlay=true;game.playType="interception";game.carrier=e;game.control[e.team]=e;
@@ -591,8 +653,8 @@ function simulate(dt){
   if(yardsToGoal(c.team,c.x)<=0){touchdown();return}
   if(c.y<0||c.y>FIELD.width){finishPlay("Out of bounds",c.x,false);return}
   resolveStiffArm(c);
-  let defenders=game.players.filter(p=>p.team!==c.team);
-  for(let p of defenders){let range=CFG.tackleRange*(p===game.control[p.team]?1.04:.80)*(1+(game.teams[p.team].def-85)*.012)*(c.jump>0&&p.dive<=0?.78:1);
+  let defenders=game.players.filter(p=>p.team!==c.team).sort((a,b)=>dist(a,c)-dist(b,c));
+  for(let p of defenders){let range=CFG.tackleRange*(p===game.control[p.team]?1.04:.97)*(1+(game.teams[p.team].def-85)*.012)*(c.jump>0&&p.dive<=0?.78:1);
    if(game.secure>0||p.stumble>0||p.knocked)continue;
    if(dist(p,c)>=range){p.missedCarrier=null;continue;}
    if(p.missedCarrier===c.id)continue;
@@ -611,7 +673,7 @@ function tackle(defender){
  if(game.phase!=="live"||!game.carrier)return;
  const c=game.carrier;
  if(game.secure>0||defender.stumble>0)return;
- if(c.x>10&&c.x<110&&Math.random()<fumbleOdds(c,defender)){
+ if(c.x>10&&c.x<110&&Math.random()<fumbleOdds()){
   defender.stumble=.42;impactShake(8,165);spill(c,false);return
  }
  impactShake(game.carrier.role==="QB"?7:defender.dive>0?6:5,145);game.carrier.fallAt=performance.now();defender.fallAt=performance.now()+70;game.stats[defender.team].tackles++;tone(150,.1);finishPlay("Tackle by #"+defender.number,game.carrier.x,false);
