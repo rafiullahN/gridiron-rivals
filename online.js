@@ -125,7 +125,7 @@ function receive(n,msg){
  const fresh=n.round!==msg.round;
  if(fresh){
   n.round=msg.round;n.sound=0;n.view=null;n.stop="";n.held.clear();poseCache.clear();
-  $("lobby").close();$("menu").classList.remove("active");$("gameScreen").classList.add("active");
+  $("lobby").close();$("modes").classList.remove("active");$("menu").classList.remove("active");$("gameScreen").classList.add("active");
   $("scoreTeam"+(1-n.seat)).classList.add("locked");closeModal()
  }
  if(s.sound&&s.sound[0]>n.sound){n.sound=s.sound[0];tone(s.sound[1],s.sound[2])}

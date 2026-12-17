@@ -2,7 +2,7 @@
 const http=require("node:http"),fs=require("node:fs"),crypto=require("node:crypto");
 const match=require("./engine");
 const rooms=new Map(),sessions=new Map(),files=new Map();
-for(const [url,file] of [["/","index.html"],["/online.js","online.js"]])
+for(const [url,file] of [["/","index.html"],["/online.js","online.js"],["/showdown.webp","showdown.webp"]])
  files.set(url,fs.readFileSync(__dirname+"/"+file));
 const clean=s=>String(s??"").replace(/[^A-Za-z0-9 ._='-]/g,"").trim().slice(0,20);
 const valid=i=>Number.isInteger(i)&&i>=0&&i<32;
@@ -71,7 +71,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   const u=req.url;
   if(req.method==="GET"&&files.has(u)){
-   res.writeHead(200,{"Content-Type":u==="/"?"text/html; charset=utf-8":"text/javascript","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});return res.end(files.get(u))
+   res.writeHead(200,{"Content-Type":u==="/"?"text/html; charset=utf-8":u==="/showdown.webp"?"image/webp":"text/javascript","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});return res.end(files.get(u))
   }
   if(req.method==="GET"&&u==="/rooms")return send(res,[...rooms.values()].filter(r=>r.players.length===1&&Date.now()-r.players[0].last<6000).map(r=>r.code));
   if(req.method!=="POST"||!allowed(req)||req.headers["content-type"]!=="application/json")return send(res,{error:"Invalid request"},400);

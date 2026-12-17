@@ -130,7 +130,7 @@
 #stage{width:min(100vw,calc(200dvh - 116px))}
 #entry,.netrow,#codeForm{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #entry button,#lobby button,#lobby input,#lobby select{font:bold 15px monospace;padding:10px 15px;color:#f5f7ff;background:#142c58;border:2px solid #759bcf;border-radius:5px}
-#entry #openRooms,#lobby button.gold{background:#ffce44;color:#111c38;border-color:#ffefa2;box-shadow:0 3px #c47c12}
+#entry #backModes,#lobby button.gold{background:#ffce44;color:#111c38;border-color:#ffefa2;box-shadow:0 3px #c47c12}
 #entry button:hover,#lobby button:hover{filter:brightness(1.2)}
 #lobby{width:min(460px,96vw);max-height:94dvh;background:linear-gradient(150deg,#162f57,#071027 60%);border:2px solid #abc8ee;border-radius:10px;padding:22px;color:#fff;box-shadow:0 12px 55px #010717}
 #lobby::backdrop{background:#020819dc}
@@ -158,7 +158,7 @@
 #lobby .teamEdit input,.teamEdit input{min-width:0;width:100%;font:bold clamp(11px,1.1vw,15px) monospace;border:0;border-radius:3px;background:#070f2485;color:white;padding:5px;margin:0;text-overflow:ellipsis}
 .teamEdit input::placeholder{color:#fff;opacity:1}
 .teamEdit input:disabled{opacity:.82}
-#entry #openRooms{font-size:clamp(10px,2vw,15px);padding:10px 1vw}
+#entry #backModes{font-size:clamp(10px,2vw,15px);padding:10px 1vw}
 @media(max-width:820px){#gameScreen .game-top .score-name{display:block;max-width:11vw;font-size:10px}}
 </style>
 </head>
@@ -182,8 +182,29 @@
  <output id="netStatus" role="status"></output>
 </dialog>
 
-<section id="menu" class="screen active">
- <nav id="entry"><label class="teamEdit">P1<input id="nick0" aria-label="Player 1 team name" autocomplete="off" maxlength="20" spellcheck="false"></label><button id="openRooms">Online multiplayer</button><label class="teamEdit">P2<input id="nick1" aria-label="Player 2 team name" autocomplete="off" maxlength="20" spellcheck="false"></label></nav><div id="stage">
+<style>
+#modes{position:fixed;inset:0;overflow:hidden;isolation:isolate;background:#060f33}
+#modes::before,#modes::after{content:"";position:absolute;inset:0;background:url(/showdown.webp) center/contain no-repeat;z-index:-1}
+#modes::before{background-size:cover;filter:blur(20px) brightness(.42);transform:scale(1.15);z-index:-2}
+#modes h1{position:absolute;top:calc(50% - min(25.5vw,45vh));left:50%;transform:translateX(-50%) skew(-9deg);margin:0;text-align:center;color:white;font:italic 1000 min(5.6vw,10vh)/.91 Impact,"Arial Black",sans-serif;letter-spacing:-.045em;paint-order:stroke fill;-webkit-text-stroke:.115em #081331;text-shadow:0 .085em #6599d8,0 .15em #05112f}
+#modes h1 span{display:block;color:#ffdc53;font-size:1.12em;text-shadow:0 .085em #de651a,0 .15em #05112f}
+#modes nav{position:absolute;bottom:calc(50% - min(26.5vw,47vh));width:100%;display:flex;justify-content:center;gap:2vw}
+#modes button{transform:skew(-7deg);font:italic 950 min(2.35vw,4.2vh)/1.1 system-ui,sans-serif;text-transform:uppercase;width:min(31vw,55vh);padding:.46em 0;border:.1em solid #fff29b;border-radius:.25em;background:linear-gradient(#ffe96d,#ffb622);color:#131b38;box-shadow:0 .16em #ac490b,0 .18em 0 .14em #08132e,0 .4em .6em #02091baa}
+#modes #openRooms{background:linear-gradient(#398fff,#1341bb);border-color:#a4efff;color:white;box-shadow:0 .16em #082579,0 .18em 0 .14em #08132e,0 .4em .6em #02091baa}
+#modes button:hover,#modes button:focus-visible{filter:brightness(1.16);transform:skew(-7deg) translateY(-3px)}
+#modes button:active{transform:skew(-7deg) translateY(2px)}
+@media(max-aspect-ratio: 3/2){
+ #modes h1{top:calc(25% - 12vw);font-size:8vw}
+ #modes nav{bottom:calc(25% - 11vw);gap:4vw}
+ #modes button{width:43vw;font-size:3.3vw;padding:.8em 0}
+}
+</style>
+<section id="modes" class="screen active">
+ <h1>GRIDIRON <span>RIVALS</span></h1>
+ <nav aria-label="Game mode"><button id="samePC">2 Players · Same PC</button><button id="openRooms">Online Multiplayer</button></nav>
+</section>
+<section id="menu" class="screen">
+ <nav id="entry"><label class="teamEdit">P1<input id="nick0" aria-label="Player 1 team name" autocomplete="off" maxlength="20" spellcheck="false"></label><button id="backModes">← Modes</button><label class="teamEdit">P2<input id="nick1" aria-label="Player 2 team name" autocomplete="off" maxlength="20" spellcheck="false"></label></nav><div id="stage">
  <canvas width="480" height="240" id="arcade" aria-label="Choose your team"></canvas>
  <div id="teamBoard"></div><span id="hoverName" hidden></span>
  <button id="slot0" aria-label="Change player one"></button><button id="slot1" aria-label="Change player two"></button>
@@ -577,7 +598,17 @@ function pauseGame(){if(!game||game.ended)return;if(paused){closeModal();return}
  showModal('<div class="eyebrow">Match paused</div><h2>Take a breather</h2><p>Resume when both players are ready.</p><div class="actions"><button id="resumeBtn" class="primary">Resume match</button><button id="leaveBtn" class="secondary">Main menu</button></div>');
  $("resumeBtn").onclick=closeModal;$("leaveBtn").onclick=goMenu;
 }
-function goMenu(){closeModal();game=null;$("gameScreen").classList.remove("active");$("menu").classList.add("active")}
+function goMenu(){
+ closeModal();game=null;
+ $("gameScreen").classList.remove("active");
+ $("menu").classList.remove("active");
+ $("modes").classList.add("active");
+}
+$("samePC").onclick=()=>{
+ $("modes").classList.remove("active");
+ $("menu").classList.add("active");
+};
+$("backModes").onclick=goMenu;
 $("pause").onclick=pauseGame;
 $("help").onclick=()=>{if(!game)return;showModal('<div class="eyebrow">How to play</div><h2>Controls</h2><p><b>Player 1</b> WASD move · G/F action · Q switch defender · H sprint · WASD picks.<br><b>Player 2</b> Arrow keys move · L or Enter action · Right Shift or P switch defender · / sprint · arrows pick.</p><p>Offense chooses with one movement key, then defense automatically sees its own plays; a held direction immediately selects that play. Use W/A/S/D or ↑/←/↓/→ to pick the matching card. Press the offensive action to snap. On fourth down a punt or field goal replaces the right card. Tap up/down to step through receivers; holding a direction keeps the target selected. Pass with G or L. The receiver runs automatically until the catch. Carrying the ball, action jumps in space or stiff-arms nearby defenders. On defense, action dives.</p><p>For field goals and extra points, stop the marker at the center arrow. For kickoffs and punts, aim for high power. Four downs to gain twenty yards; the clock runs only during live plays.</p><button id="closeHelp" class="primary">Back to match</button>');$("closeHelp").onclick=closeModal;};
 
