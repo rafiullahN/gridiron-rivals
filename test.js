@@ -47,6 +47,7 @@ async function network(){
   send("name",{name:"Ravens"});send("ready");
   await post("/input",{token:b.token,seq:1,type:"ready"});
   let s=await poll();if(!s.state)s=await poll();await sleep(100);
+  send("name",{name:"Midgame"});await sleep(100);assert.equal((await poll()).seats[0].name,"Ravens");
   assert.equal(s.seats[0].name,"Ravens");assert.equal(last.state.kick.team,s.state.kick.team);
   assert.deepEqual(last.state.score,s.state.score);
   const kick={changes:[["action",true],["action",false]]};

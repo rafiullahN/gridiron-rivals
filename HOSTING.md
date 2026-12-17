@@ -27,8 +27,8 @@ The server uses the host's PORT, with 3000 as the local default. Rooms live in m
 
 - Online, either player can use **WASD** or **arrows** for picks and movement, **G/L** to snap, pass, kick, jump, stiff-arm or dive, **Q/P** to switch defender and **H** or **/** to sprint. Change targets with up/down. Local controls stay separate.
 - Offense chooses first. Defense then gets its own four cards. The offense snaps once both have selected. A held direction may choose a play automatically. The diagrams mirror with the direction of attack.
-- Use the lobby name field or click your scoreboard corner. Blank restores the selected team's name. Only the name changes. Do not enter personal details.
-- Escape pauses the match for both players. Both click Resume. At halftime both click Start second half. Teams switch ends and the team without possession kicks. Online halves use the two-minute default.
+- Use your top corner on the starting screen before pressing Ready. Names lock during play. Blank restores the selected team's name. Only the name changes. Do not enter personal details.
+- Escape pauses the match for both players. Both click Resume. At halftime both click Start second half. Teams switch ends and the team without possession kicks. Online halves use the two-minute default. A tied game continues for one 60-second overtime period. If still tied, the game ends in a draw.
 - A room number is public, not a password. Anyone with access to the site can join an open room. A full room disappears from the list. Leave through Pause. Closing a tab can leave its room reserved for up to 30 seconds.
 
 ## Network notes

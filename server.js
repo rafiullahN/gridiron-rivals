@@ -29,7 +29,7 @@ function processMessage(p,m){
  p.seq=m.seq;
  if(m.type==="leave")return closeRoom(r);
  if(m.type==="release"){sim?.input(p.seat,"release");return}
- if(m.type==="name"){p.name=clean(m.name);return}
+ if(m.type==="name"){if(!sim&&!p.ready)p.name=clean(m.name);return}
  if(!sim){
   if(m.type==="team"&&valid(m.team)&&!r.players.some(q=>q!==p&&q.team===m.team)){
    p.team=m.team;p.ready=false

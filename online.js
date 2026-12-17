@@ -1,10 +1,9 @@
 "use strict";
 // The original local loop stays in index.html. Online, paint server snapshots only.
-const cleanName=s=>s.replace(/[^A-Za-z0-9 ._'-]/g,"").trim().slice(0,20);
 const localHelp=$("help").onclick;
 const statusLine=s=>$("netStatus").textContent=s;
 function panel(id){
- for(const key of ["browse","waiting","localNames"])$(key).hidden=id!==key;
+ for(const key of ["browse","waiting"])$(key).hidden=id!==key;
  if(!$("lobby").open)$("lobby").showModal();
  statusLine("")
 }
@@ -14,26 +13,8 @@ async function post(url,data,timeout=5000){
  if(!r.ok&&!result.closed)throw Error(result.error||"Request failed");
  return result
 }
-$("editLocal").onclick=()=>{
- panel("localNames");
- for(let t=0;t<2;t++){
-  const field=$("nick"+t);field.value=aliases[t];field.placeholder=TEAMS[+$("team"+t).value].name
- }
-};
-$("saveNames").onclick=()=>{
- for(let t=0;t<2;t++)aliases[t]=cleanName($("nick"+t).value);
- $("lobby").close()
-};
-for(let t=0;t<2;t++){
- const corner=$("scoreTeam"+t);
- corner.title="Click to rename your team";
- corner.onclick=()=>{
-  if(!game||net&&net.seat!==t)return;
-  const name=prompt("Team name (blank resets to "+game.teams[t].name+")",$("name"+t).textContent);
-  if(name===null)return;
-  if(net)sendOnline("name",{name:cleanName(name)});
-  else{aliases[t]=cleanName(name);resetScoreUI()}
- }
+for(let i=0;i<2;i++){
+ $("away"+i).oninput=()=>{if(net?.seat===i)sendOnline("name",{name:$("away"+i).value})}
 }
 for(const tm of TEAMS)$("onlineTeam").add(new Option(tm.name,$("onlineTeam").length));
 async function listRooms(){
@@ -65,7 +46,7 @@ async function enter(code){
   net={...info,last:Date.now(),seq:0,tick:-1,held:new Set(),seats:[],queue:Promise.resolve()};
   panel("waiting");$("roomLabel").textContent="Room "+info.code;
   $("seatLabel").textContent="You are P"+(info.seat+1);
-  $("alias").value="";$("exitRoom").textContent="Leave";
+  for(let i=0;i<2;i++){$("away"+i).value="";$("away"+i).disabled=true;}$("exitRoom").textContent="Leave";
   $("onlineTeam").disabled=$("readyUp").disabled=true;
   connect(net)
  }catch(e){statusLine(e.message)}
@@ -117,14 +98,19 @@ function disconnect(n){
  leaveRoom(false);panel("browse");statusLine("Room closed or connection lost. Create or join a new room.");listRooms()
 }
 $("onlineTeam").onchange=()=>sendOnline("team",{team:Number($("onlineTeam").value)});
-$("alias").oninput=()=>sendOnline("name",{name:$("alias").value});
+
 $("readyUp").onclick=()=>sendOnline("ready");
 function waiting(n){
  const me=n.seats[n.seat],friend=n.seats[1-n.seat];
  $("onlineTeam").disabled=me.ready;$("readyUp").disabled=false;
  if(document.activeElement!==$("onlineTeam"))$("onlineTeam").value=me.team;
  for(const o of $("onlineTeam").options)o.disabled=Number(o.value)===friend?.team;
- $("alias").placeholder=TEAMS[me.team].name;
+ for(let i=0;i<2;i++){
+  const seat=n.seats[i],field=$("away"+i);
+  field.disabled=i!==n.seat||me.ready;
+  field.placeholder=seat?TEAMS[seat.team].name:"Waiting…";
+  if(i!==n.seat)field.value=seat?.name||""
+ }
  $("matchup").textContent=friend?"Opponent • "+(friend.name||TEAMS[friend.team].name)+(friend.ready?" • Ready":" • Choosing"):"Waiting for a friend to join…";
  $("readyUp").textContent=me.ready?"Ready ✓  ·  Undo":"Ready";
  statusLine((n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready")
@@ -178,7 +164,7 @@ function paintOnline(now){
  for(const [obj,k,from,to] of net.tween.steps)obj[k]=from+(to-from)*a
 }
 function onlineModal(mode){
- const title=mode==="half"?"Halftime":mode==="final"?"Final score":"Match paused";
+ const title=mode==="half"?"Halftime":mode==="final"?(game.score[0]===game.score[1]?"Draw":"Final score"):"Match paused";
  const desc=mode==="half"?"Switch ends. P"+(other(game.possession)+1)+" kicks off.":mode==="final"?"Both players can vote for a rematch.":"WASD or arrows · G/L action · H sprint · Q switch. Both players must resume.";
  const stats=mode==="final"?'<div class="results">'+game.stats.map((s,i)=>'<div>P'+(i+1)+' · '+game.score[i]+' points<br>Pass '+s.completions+'/'+s.attempts+' · '+s.passYds+' yd<br>Rush '+s.rushYds+' yd<br>TD '+s.td+' · Tackles '+s.tackles+'<br>Fumbles '+s.fumbles+' · Turnovers '+s.turnovers+'</div>').join("")+'</div>':"";
  showModal('<div class="eyebrow">Room '+net.code+' · P'+(net.seat+1)+'</div><h2>'+title+' · '+game.score.join(" – ")+'</h2><p>'+desc+'</p>'+stats+'<div class="actions"><button id="netResume" class="primary">Ready</button><button class="secondary" id="netLeave">Leave room</button></div>');

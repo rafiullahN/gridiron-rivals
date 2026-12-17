@@ -6,7 +6,13 @@ function updateCallUI(){
  if(game.phase==="call"&&game.ready.every(Boolean))flash("P"+(game.possession+1)+" · G OR L TO SNAP",999)
 }
 function checkHalf(){
- if(game.time>0)return false;
+ if(game.time>1e-8)return false;
+ // Continue the drive once. The current play and any conversion finish normally.
+ if(game.half===2&&!game.overtime&&game.score[0]===game.score[1]){
+  game.overtime=true;game.time=60;keys.clear();
+  flash("Overtime · 1:00",2);
+  return false
+ }
  keys.clear();
  if(game.half===1){halfBreak=true;game.half=2;game.time=game.halfLen}
  else{game.ended=true;game.phase="end"}
@@ -574,7 +580,7 @@ function simulate(dt){
  if(game.phase==="kick"){let k=game.kick;k.elapsed+=dt;k.power=(Math.sin(k.elapsed*4.15-Math.PI/2)+1)/2;return}
  if(game.phase==="transition"){game.transLeft-=dt;if(game.transLeft<=0){const callback=game.transNext;game.transNext=null;callback()}return}
  if(game.phase!=="live")return;
- game.time=Math.max(0,game.time-(game.tryPoint?0:dt*1.6));game.playTime+=dt;
+ game.time=Math.max(0,game.time-(game.tryPoint?0:game.overtime?dt:dt*1.6));game.playTime+=dt;
  if(game.loose){chaseLoose(dt);return}
  game.secure=Math.max(0,(game.secure||0)-dt);
  if(!game.keepQB&&game.playType==="run"&&game.carrier&&game.carrier.role==="QB"&&game.playTime>.36){let r=game.players.find(p=>p.team===game.possession&&p.role==="RB");if(r){game.carrier=r;game.control[r.team]=r;flash("HANDOFF",.7)}}

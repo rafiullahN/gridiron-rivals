@@ -130,7 +130,7 @@
 #stage{width:min(100vw,calc(200dvh - 116px))}
 #entry,.netrow,#codeForm{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #entry button,#lobby button,#lobby input,#lobby select{font:bold 15px monospace;padding:10px 15px;color:#f5f7ff;background:#142c58;border:2px solid #759bcf;border-radius:5px}
-#entry button:first-child,#lobby button.gold{background:#ffce44;color:#111c38;border-color:#ffefa2;box-shadow:0 3px #c47c12}
+#entry #openRooms,#lobby button.gold{background:#ffce44;color:#111c38;border-color:#ffefa2;box-shadow:0 3px #c47c12}
 #entry button:hover,#lobby button:hover{filter:brightness(1.2)}
 #lobby{width:min(460px,96vw);max-height:94dvh;background:linear-gradient(150deg,#162f57,#071027 60%);border:2px solid #abc8ee;border-radius:10px;padding:22px;color:#fff;box-shadow:0 12px 55px #010717}
 #lobby::backdrop{background:#020819dc}
@@ -145,12 +145,21 @@
 #codeForm{margin:14px 0}
 #rooms{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:24vh;overflow:auto}
 #rooms:empty:after{content:"No rooms open";color:#93accc}
-#gameScreen .score-team{pointer-events:auto;cursor:pointer}
+
 #gameScreen .score-team>div:nth-child(2){min-width:0}
 #gameScreen .score-name{text-overflow:ellipsis}
-#gameScreen .score-team:hover .score-name{text-decoration:underline}
+
 #gameScreen .game-top{pointer-events:none}
 #gameScreen .score-team.locked{pointer-events:none}
+#entry{width:min(100vw,calc(200dvh - 116px));padding:0 1%;display:grid;grid-template-columns:1fr auto 1fr;gap:1vw}
+#roomCorners{display:flex;gap:8px;margin-top:12px;justify-content:space-between}
+#lobby .teamEdit,.teamEdit{display:flex;gap:6px;align-items:center;min-width:0;width:min(100%,245px);font:bold 13px monospace;border:2px solid #f69391;border-radius:6px;background:linear-gradient(#9b202b,#470d22);padding:6px;margin:0;color:#ffe58b}
+#lobby .teamEdit:last-child,.teamEdit:last-child{background:linear-gradient(#174c9e,#0c234c);border-color:#92c6ff;justify-self:end}
+#lobby .teamEdit input,.teamEdit input{min-width:0;width:100%;font:bold clamp(11px,1.1vw,15px) monospace;border:0;border-radius:3px;background:#070f2485;color:white;padding:5px;margin:0;text-overflow:ellipsis}
+.teamEdit input::placeholder{color:#fff;opacity:1}
+.teamEdit input:disabled{opacity:.82}
+#entry #openRooms{font-size:clamp(10px,2vw,15px);padding:10px 1vw}
+@media(max-width:820px){#gameScreen .game-top .score-name{display:block;max-width:11vw;font-size:10px}}
 </style>
 </head>
 <body><dialog id="lobby">
@@ -162,26 +171,19 @@
   <h3>Open rooms</h3><div id="rooms"></div>
   <p>Anyone on this site can join an open room. Use a team nickname and keep personal details private.</p>
  </div>
- <div id="waiting" hidden>
+ <div id="waiting" hidden><div id="roomCorners"><label class="teamEdit">P1<input id="away0" aria-label="Player 1 team name" autocomplete="off" maxlength="20" spellcheck="false"></label><label class="teamEdit">P2<input id="away1" aria-label="Player 2 team name" autocomplete="off" maxlength="20" spellcheck="false"></label></div>
   <h2 id="roomLabel"></h2>
   <p id="seatLabel"></p>
   <label>Your team<select id="onlineTeam"></select></label>
-  <label>Scoreboard name<input id="alias" maxlength="20" autocomplete="off"></label>
+
   <p id="matchup"></p><button class="gold" id="readyUp">Ready</button>
   <p>WASD or arrows to move and pick • G or L for action • Q to switch • H to sprint</p>
- </div>
- <div id="localNames" hidden>
-  <h2>Team names</h2>
-  <label>Player 1<input id="nick0" maxlength="20"></label>
-  <label>Player 2<input id="nick1" maxlength="20"></label>
-  <p>Leave blank to use your team’s original name. Ratings and uniforms stay the same.</p>
-  <button id="saveNames" class="gold">Save</button>
  </div>
  <output id="netStatus" role="status"></output>
 </dialog>
 
 <section id="menu" class="screen active">
- <nav id="entry"><button id="openRooms">Online multiplayer</button><button id="editLocal">Team names</button></nav><div id="stage">
+ <nav id="entry"><label class="teamEdit">P1<input id="nick0" aria-label="Player 1 team name" autocomplete="off" maxlength="20" spellcheck="false"></label><button id="openRooms">Online multiplayer</button><label class="teamEdit">P2<input id="nick1" aria-label="Player 2 team name" autocomplete="off" maxlength="20" spellcheck="false"></label></nav><div id="stage">
  <canvas width="480" height="240" id="arcade" aria-label="Choose your team"></canvas>
  <div id="teamBoard"></div><span id="hoverName" hidden></span>
  <button id="slot0" aria-label="Change player one"></button><button id="slot1" aria-label="Change player two"></button>
@@ -215,6 +217,7 @@
    4. Controls & simulation  5. Football rules  6. Rendering
    All positions and speeds use football yards and seconds.
    ============================================================ */
+const cleanName=s=>String(s||"").replace(/[^A-Za-z0-9 ._'-]/g,"").trim().slice(0,20);
 let net=null;const aliases=["",""];
 const $=id=>document.getElementById(id);
 const canvas=$("field"), ctx=canvas.getContext("2d");
@@ -418,6 +421,7 @@ function badgePos(i){
  return [40+(row===1?20:0)+40*(i-[0,11,21][row]),49+37*row];
 }
 function paintMenu(){
+ for(let i=0;i<2;i++)$("nick"+i).placeholder=TEAMS[+$("team"+i).value]?.name||"";
  const g=art,ink="#060923",ice="#8bffff",gold="#ffcf36";
  function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
  // Five columns of bits per glyph keep the lettering consistent offline.
@@ -514,6 +518,7 @@ $("slot0").onclick=()=>{setChoosingSide(0);showTeamStats(Number($("team0").value
 $("slot1").onclick=()=>{setChoosingSide(1);showTeamStats(Number($("team1").value))};
 $("team0").value="0";$("team1").value="1";updateRoster();showTeamStats(0);
 function newMatch(){
+ for(let i=0;i<2;i++)aliases[i]=cleanName($("nick"+i).value);
  poseCache.clear();
  const teams=[TEAMS[+$("team0").value],TEAMS[+$("team1").value]];
  game={teams,score:[0,0],stats:[newStats(),newStats()],half:1,halfLen:+$("halfLength").value,time:+$("halfLength").value,
@@ -1038,7 +1043,7 @@ function simulate(dt){
  if(game.phase==="kick"){let k=game.kick;k.elapsed+=dt;k.power=(Math.sin(k.elapsed*4.15-Math.PI/2)+1)/2;$("meterNeedle").style.left=(k.power*100)+"%";return}
  if(game.phase==="transition"){game.transLeft-=dt;if(game.transLeft<=0){const callback=game.transNext;game.transNext=null;callback()}return}
  if(game.phase!=="live")return;
- game.time=Math.max(0,game.time-(game.tryPoint?0:dt*1.6));game.playTime+=dt;
+ game.time=Math.max(0,game.time-(game.tryPoint?0:game.overtime?dt:dt*1.6));game.playTime+=dt;
  if(game.loose){chaseLoose(dt);return}
  game.secure=Math.max(0,(game.secure||0)-dt);
  if(!game.keepQB&&game.playType==="run"&&game.carrier&&game.carrier.role==="QB"&&game.playTime>.36){let r=game.players.find(p=>p.team===game.possession&&p.role==="RB");if(r){game.carrier=r;game.control[r.team]=r;flash("HANDOFF",.7)}}
@@ -1109,12 +1114,18 @@ function touchdown(){
  transition("TOUCHDOWN · "+game.teams[t].short+" +6",()=>{game.tryPoint=true;game.los=sideDir(t)>0?100:20;game.first=sideDir(t)>0?110:10;game.down=1;game.special=null;setupFormation();setPhase("call")},1.45);
 }
 function checkHalf(){
- if(game.time>0)return false;
+ if(game.time>1e-8)return false;
+ // Continue the drive once. The current play and any conversion finish normally.
+ if(game.half===2&&!game.overtime&&game.score[0]===game.score[1]){
+  game.overtime=true;game.time=60;keys.clear();
+  flash("Overtime · 1:00",2);
+  return false
+ }
  if(game.half===1){game.half=2;game.time=game.halfLen;showModal('<div class="eyebrow">Halftime</div><h2>'+game.score[0]+' – '+game.score[1]+'</h2><p>Switch ends. P'+(other(game.possession)+1)+' kicks off.</p><button class="primary" id="secondHalf">Start second half</button>');$("secondHalf").onclick=()=>{closeModal();kickoff(other(game.possession),game.possession)};return true}
  endGame();return true;
 }
 function endGame(){
- game.ended=true;game.phase="end";updateCallUI();let [a,b]=game.score,win=a===b?"Draw!":game.teams[a>b?0:1].name+" wins";
+ game.ended=true;game.phase="end";updateCallUI();let [a,b]=game.score,win=a===b?"Draw":(aliases[a>b?0:1]||game.teams[a>b?0:1].name)+" wins";
  const stat=(t)=>{let s=game.stats[t];return '<div><span class="eyebrow">'+game.teams[t].short+' · P'+(t+1)+'</span><b>'+game.score[t]+' points</b>Passing: '+s.completions+'/'+s.attempts+'<br>Pass yards: '+s.passYds+' · Rush yards: '+s.rushYds+'<br>TD: '+s.td+' · Tackles: '+s.tackles+'<br>Fumbles: '+s.fumbles+'<br>Turnovers: '+s.turnovers+'</div>'};
  showModal('<div class="eyebrow">Final score</div><h2>'+win+'</h2><p>Match complete</p><div class="results">'+stat(0)+stat(1)+'</div><div class="actions"><button class="primary" id="rematch">Rematch</button><button class="secondary" id="backMenu">Main menu</button></div>');
  $("rematch").onclick=()=>{closeModal();newMatch()};$("backMenu").onclick=goMenu;
@@ -1430,6 +1441,7 @@ function refreshUI(){
  if(!game)return;
  for(let t=0;t<2;t++){$("score"+t).textContent=game.score[t];$("scoreTeam"+t).classList.toggle("possession",game.possession===t)}
  let sec=Math.ceil(game.time);$("clock").textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");$("half").textContent=game.phase==="call"&&!game.ready.every(Boolean)?(game.ready[game.possession]?"P"+(other(game.possession)+1)+" DEFENSE":"P"+(game.possession+1)+" OFFENSE"):game.half===1?"1st half":"2nd half";
+ if(game.overtime)$("half").textContent=game.phase==="call"&&!game.ready.every(Boolean)?"OT · "+$("half").textContent:"OVERTIME";
  $("phaseLabel").textContent=game.phase==="call"?"Play call":game.phase==="live"?"Live":["kick","airKick"].includes(game.phase)?"Special teams":game.phase==="transition"?"Dead ball":"Final";
  let togo=Math.max(1,Math.ceil((game.first-game.los)*sideDir(game.possession))),goal=game.first===10||game.first===110;
  $("down").textContent=["kick","airKick"].includes(game.phase)?game.kick.label:game.tryPoint?"Conversion":game.returnPlay?"Return":ord(game.down)+" & "+(goal?"Goal":togo);
