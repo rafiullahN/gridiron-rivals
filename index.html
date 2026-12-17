@@ -522,12 +522,11 @@ function paintMenu(){
  for(let t of [0,1]){
   let x=t?395:85,i=+$("team"+t).value;
   let c=t?gold:ice;
-  label("P"+(t+1)+(cleanName($("nick"+t).value)==="Goat=Rafi"?"  MAX 100":choosingSide===t?"  PICK":"  OK"),x,160,c,11);
+  label("P"+(t+1)+(choosingSide===t?"  PICK":"  OK"),x,160,c,11);
   logo(i,x,184);
   label(TEAMS[i].name.toUpperCase(),x,214,c,10);
  }
- const owner=[0,1].find(i=>+$("team"+i).value===hoveredTeam);
- let tm=matchTeam(hoveredTeam,owner==null?"":cleanName($("nick"+owner).value));
+ const tm=TEAMS[hoveredTeam];
  label(tm.name.toUpperCase(),240,155,"#ffffff",11);
  const stats=[["QB RUN",tm.speed],["QB AIM",tm.pass],["WR1 SPD",tm.wr1],["WR1 CT",tm.hands1],["KICK",tm.leg],["WR2 SPD",tm.wr2],["WR2 CT",tm.hands2],["O LINE",tm.line],["DEF",tm.def]];
  stats.forEach(([name,v],i)=>{

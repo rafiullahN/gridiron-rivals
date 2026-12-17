@@ -113,8 +113,7 @@ function waiting(n){
  }
  $("matchup").textContent=friend?"Opponent • "+(friend.name||TEAMS[friend.team].name)+(friend.ready?" • Ready":" • Choosing"):"Waiting for a friend to join…";
  $("readyUp").textContent=me.ready?"Ready ✓  ·  Undo":"Ready";
- const boosts=n.seats.flatMap((p,i)=>p.name==="Goat=Rafi"?["P"+(i+1)+" · All ratings 100"]:[]);
- statusLine(boosts.join(" / ")||(n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready")
+ statusLine((n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready")
 }
 function receive(n,msg){
  if(msg.closed)return disconnect(n);
