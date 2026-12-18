@@ -1,0 +1,11 @@
+import {build} from "esbuild";
+import fs from "node:fs";
+fs.mkdirSync("public",{recursive:true});
+const dir=fs.existsSync("../Gridiron-Online/index.html")?"../Gridiron-Online/":"../";
+if(fs.existsSync("firebase-config.json"))fs.copyFileSync("firebase-config.json","public/firebase-config.json");
+for(const f of ["showdown.webp"])fs.copyFileSync(dir+f,"public/"+f);
+const html=fs.readFileSync(dir+"index.html","utf8").replace('<script src="online.js">','<script src="firebase-net.js"></script><script src="online.js">');
+fs.writeFileSync("public/index.html",html);
+const ui=fs.readFileSync(dir+"online.js","utf8");
+fs.writeFileSync("public/online.js",fs.readFileSync("online-prefix.js","utf8")+ui.slice(ui.indexOf("function waiting(n)")).replace('(n.polling?"HTTP polling":"WebSocket")+" connected · Both players must be ready"','"Firebase connected · Both players must be ready"'));
+await build({entryPoints:["firebase-entry.mjs"],bundle:true,minify:true,format:"iife",platform:"browser",target:"es2022",outfile:"public/firebase-net.js",legalComments:"eof"});

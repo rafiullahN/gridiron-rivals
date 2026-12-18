@@ -1,0 +1,1 @@
+{"name":"gridiron-rivals-firebase","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node test-host.mjs"},"dependencies":{"@firebase/rules-unit-testing":"^6.0.0","esbuild":"^0.28.2","firebase":"^13.5.1"}}

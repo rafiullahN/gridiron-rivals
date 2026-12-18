@@ -1,0 +1,41 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "lobbies": {
+      ".indexOn": ["open"],
+      ".read": "auth != null && query.orderByChild == 'open' && query.equalTo == true && query.limitToFirst <= 50",
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && $code.matches(/^[1-9][0-9]{3}$/) && ((!newData.exists() && data.child('host').val() == auth.uid) || ((!data.exists() || data.child('expires').val() < now) && newData.child('host').val() == auth.uid && newData.child('open').val() == true && !newData.child('guest').exists() && newData.child('expires').val() > now && newData.child('expires').val() <= now + 7500000) || (data.child('open').val() == true && !data.child('guest').exists() && data.child('host').val() != auth.uid && data.child('expires').val() > now && newData.child('host').val() == data.child('host').val() && newData.child('id').val() == data.child('id').val() && newData.child('expires').val() == data.child('expires').val() && newData.child('open').val() == false && newData.child('guest').val() == auth.uid))",
+        ".validate": "newData.hasChildren(['host','id','open','expires']) && ((newData.child('open').val() == true && !newData.child('guest').exists()) || (newData.child('open').val() == false && newData.child('guest').exists()))",
+        "host": {".validate": "newData.isString() && newData.val().length <= 128"},
+        "guest": {".validate": "newData.isString() && newData.val().length <= 128"},
+        "id": {".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"},
+        "open": {".validate": "newData.isBoolean()"},
+        "expires": {".validate": "newData.isNumber()"},
+        "$other": {".validate": false}
+      }
+    },
+    "matches": {
+      "$code": {
+        "$id": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('id').val() == $id && (root.child('lobbies').child($code).child('host').val() == auth.uid || root.child('lobbies').child($code).child('guest').val() == auth.uid)",
+          ".write": "auth != null && root.child('lobbies').child($code).child('id').val() == $id && root.child('lobbies').child($code).child('host').val() == auth.uid",
+          "frame": {".validate": "newData.isString() && newData.val().length <= 20000"},
+          "present": {
+            ".write": "auth != null && root.child('lobbies').child($code).child('id').val() == $id && root.child('lobbies').child($code).child('guest').val() == auth.uid",
+            ".validate": "newData.val() == true"
+          },
+          "commands": {
+            "$message": {
+              ".write": "auth != null && root.child('lobbies').child($code).child('id').val() == $id && root.child('lobbies').child($code).child('guest').val() == auth.uid && !data.exists() && newData.exists()",
+              ".validate": "newData.isString() && newData.val().length <= 512"
+            }
+          },
+          "$other": {".validate": false}
+        }
+      }
+    }
+  }
+}

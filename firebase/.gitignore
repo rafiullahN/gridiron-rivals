@@ -1,0 +1,7 @@
+node_modules/
+public/
+.firebase/
+*-debug.log
+firebase-debug.log*
+.project-id
+database.rules.backup.json
